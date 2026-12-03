@@ -150,6 +150,19 @@ describe('S3Storage', () => {
     }
   )
 
+  it.each(['https://s3.example/files-example', 'https://s3.example/?x-id=PutObject', 'https://s3.example/#objects'])(
+    'refuses construction with the endpoint %s, which carries more than an origin',
+    (value) => {
+      expect(() => storage({ endpoint: value })).toThrow(
+        'S3Storage needs an `endpoint` without a path, query or fragment'
+      )
+    }
+  )
+
+  it('accepts an endpoint with a trailing slash', () => {
+    expect(() => storage({ endpoint: `${ENDPOINT}/` })).not.toThrow()
+  })
+
   it.each(['ftp://s3.example', 'not a URL'])('refuses construction with the endpoint %s', (value) => {
     expect(() => storage({ endpoint: value })).toThrow('S3Storage needs an http(s) `endpoint`.')
   })

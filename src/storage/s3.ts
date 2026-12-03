@@ -116,7 +116,8 @@ export class S3Storage implements FileStorage {
    * Creates an S3-backed storage.
    *
    * @param options - The endpoint, region, bucket, credential and optional key prefix.
-   * @throws When a required option is empty or the endpoint isn't an http(s) URL.
+   * @throws When a required option is empty, or the endpoint isn't an http(s) URL or carries a path, query or
+   *   fragment.
    */
   constructor(private readonly options: S3StorageOptions) {
     for (const key of ['region', 'bucket', 'accessKeyId', 'secretAccessKey'] as const) {
@@ -128,6 +129,13 @@ export class S3Storage implements FileStorage {
     const endpoint = URL.parse(options.endpoint)
     if (!endpoint || !['http:', 'https:'].includes(endpoint.protocol)) {
       throw new Error('S3Storage needs an http(s) `endpoint`.')
+    }
+
+    // Every request's path is the bucket and key alone, so anything else in the endpoint would be silently dropped.
+    if (endpoint.pathname !== '/' || endpoint.search !== '' || endpoint.hash !== '') {
+      throw new Error(
+        'S3Storage needs an `endpoint` without a path, query or fragment: the bucket goes in `bucket`, and keys under `prefix`.'
+      )
     }
 
     this.endpoint = endpoint

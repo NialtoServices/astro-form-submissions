@@ -9,6 +9,18 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+### Upgrading
+
+1. If an `S3Storage` `endpoint` carries anything after the host (`https://<account-id>.r2.cloudflarestorage.com/uploads`,
+   say), cut it back to the scheme and host. The bucket belongs in `bucket` and any key path in `prefix`; the
+   construction now throws otherwise.
+
+### Changed
+
+- `S3Storage` refuses an `endpoint` with a path, query or fragment when constructed. It always sent requests to
+  `<endpoint>/<bucket>/<prefix><key>` and silently dropped the endpoint's own path, so a bucket or prefix written into
+  the endpoint never took effect.
+
 ### Fixed
 
 - `S3Storage.get` gives an empty body for an object a store returns without one, where reading it never finished.
