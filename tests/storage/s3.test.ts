@@ -67,13 +67,13 @@ describe('S3Storage', () => {
     expect((await storage().get('abc'))?.filename).toBe('quote.pdf')
   })
 
-  it('downloads an object R2Storage stored under a non-ASCII name with no filename rather than a garbled one', async () => {
+  it('reads the non-ASCII filename R2Storage stores, which comes back RFC 2047-encoded', async () => {
     await new R2Storage({ bucket, prefix: 'uploads/' }).put('abc', pdf('%PDF'), {
       contentType: 'application/pdf',
       filename: 'Kitchen – before.pdf'
     })
 
-    expect((await storage().get('abc'))?.filename).toBeUndefined()
+    expect((await storage().get('abc'))?.filename).toBe('Kitchen – before.pdf')
   })
 
   it('falls back to no filename when the encoded one is malformed', async () => {
@@ -86,14 +86,19 @@ describe('S3Storage', () => {
     expect((await storage().get('abc'))?.filename).toBeUndefined()
   })
 
-  it('downloads an object whose filename comes back RFC 2047-encoded with no filename rather than a garbled one', async () => {
+  it.each([
+    ['a whole-value B-encoded word', '=?UTF-8?B?S2l0Y2hlbiDigJMgYmVmb3JlLnBkZg==?=', 'Kitchen – before.pdf'],
+    ['adjacent words split mid-character', '=?utf-8?Q?Caf=C3?= =?utf-8?Q?=A9_menu.pdf?=', 'Café menu.pdf'],
+    ['a word in another charset', '=?iso-8859-1?Q?Caf=E9.pdf?=', undefined],
+    ['a word whose bytes are not UTF-8', 'Report =?utf-8?Q?=FF?=.pdf', undefined]
+  ])('decodes a filename sent as %s, or gives none rather than a garbled one', async (_case, value, expected) => {
     bucket.objects.set('uploads/abc', {
       bytes: new Uint8Array([1]),
       httpMetadata: { contentType: 'application/pdf' },
-      customMetadata: { filename: '=?UTF-8?B?S2l0Y2hlbiDigJMgYmVmb3JlLnBkZg==?=' }
+      customMetadata: { filename: value }
     })
 
-    expect((await storage().get('abc'))?.filename).toBeUndefined()
+    expect((await storage().get('abc'))?.filename).toBe(expected)
   })
 
   it('treats a conflicting conditional write as a lost claim', async () => {

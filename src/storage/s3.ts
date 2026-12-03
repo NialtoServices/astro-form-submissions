@@ -1,4 +1,5 @@
 import { attachmentDisposition } from '#content-disposition.js'
+import { decodeEncodedWords } from '#storage/encoded-words.js'
 import { ObjectExistsError } from '#storage/object-exists-error.js'
 import { CLAIM_MARKER_SUFFIX, decodedFilename } from '#storage/object-layout.js'
 import { S3StorageError } from '#storage/s3-storage-error.js'
@@ -46,12 +47,6 @@ interface S3Request {
   headers?: Record<string, string>
   body?: BodyInit
 }
-
-/** A `x-amz-meta-filename` value that survives the trip through an HTTP header unchanged. */
-const PRINTABLE_ASCII = /^[\x20-\x7e]+$/
-
-/** An RFC 2047 encoded word, the form S3 may send a non-ASCII metadata value back in. */
-const ENCODED_WORD = /^=\?.*\?=$/
 
 /** A byte count from a header, or `undefined` when the header is absent or isn't one. */
 function byteCount(value: string | null | undefined): number | undefined {
@@ -105,8 +100,8 @@ function discard(stream: ReadableStream | ReadableStreamDefaultReader | null | u
  *
  * It lays out objects exactly as {@link R2Storage} and `R2PresignedUploadTarget` do: the same prefixed keys, the
  * same claim markers, an `attachment` disposition and the percent-encoded filename. So adapters can share a bucket,
- * and a site can switch between them with uploads in flight. One difference: a non-ASCII filename that
- * `R2Storage` stored through the binding reads back here as no filename, so its download takes a generic name.
+ * and a site can switch between them with uploads in flight. A non-ASCII filename `R2Storage` stored through the
+ * binding comes back over the S3 API RFC 2047-encoded, and is decoded here.
  *
  * The store must refuse a `PUT` carrying `If-None-Match: *` over an existing object, as R2, AWS S3 and current
  * MinIO do: upload receipts and grants are single-use only because of it. A store that overwrites instead lets one
@@ -160,9 +155,8 @@ export class S3Storage implements FileStorage {
       body: response.body ?? new Response().body ?? new ReadableStream(),
       contentType: response.headers.get('content-type') ?? undefined,
       filename:
-        filename !== null && PRINTABLE_ASCII.test(filename) && !ENCODED_WORD.test(filename)
-          ? filename
-          : decodedFilename(response.headers.get('x-amz-meta-filename-uri') ?? undefined)
+        (filename === null ? undefined : decodeEncodedWords(filename)) ??
+        decodedFilename(response.headers.get('x-amz-meta-filename-uri') ?? undefined)
     }
   }
 

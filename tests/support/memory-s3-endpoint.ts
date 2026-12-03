@@ -21,11 +21,18 @@ function s3Error(status: number, code: string, extra: Record<string, string> = {
 }
 
 /**
- * A header value as it arrives through `fetch` when a server sends UTF-8 bytes in it: each byte read as one Latin-1
- * character. ASCII passes through unchanged.
+ * A metadata value as R2 sends it back over the S3 API: each run of non-ASCII characters as an RFC 2047 encoded word
+ * in UTF-8 Q-encoding, the ASCII around it unchanged (`Kitchen =?utf-8?Q?=E2=80=93?= before.pdf`, as R2 answered on
+ * 2026-12-03).
  */
-function asHeaderBytes(value: string): string {
-  return String.fromCharCode(...new TextEncoder().encode(value))
+function asHeaderValue(value: string): string {
+  return value.replace(/[^\x00-\x7f]+/gu, (run) => {
+    const bytes = Array.from(
+      new TextEncoder().encode(run),
+      (byte) => `=${byte.toString(16).toUpperCase().padStart(2, '0')}`
+    )
+    return `=?utf-8?Q?${bytes.join('')}?=`
+  })
 }
 
 /**
@@ -109,7 +116,7 @@ export class MemoryS3Endpoint {
       headers.set('Content-Disposition', object.httpMetadata.contentDisposition)
     }
     for (const [name, value] of Object.entries(object.customMetadata)) {
-      headers.set(`x-amz-meta-${name}`, asHeaderBytes(value))
+      headers.set(`x-amz-meta-${name}`, asHeaderValue(value))
     }
 
     const size = object.bytes.length

@@ -1092,9 +1092,7 @@ const storage = new S3Storage({
 ```
 
 Because the objects are identical, a site moving off Workers can swap `R2Storage` for `S3Storage` with uploads in
-flight and links already emailed. One thing doesn't carry over: `R2Storage` stores a filename with non-ASCII
-characters through the binding, and `S3Storage` can't read that one back, so those downloads take a generic name.
-Files `S3Storage` or a presigned upload stored are unaffected.
+flight and links already emailed, filenames included.
 
 ```ts
 import { ALL_TYPES, createFormRoute, EmailDispatcher, FileUploads, R2Storage, signedLink, submissionNotificationTemplates } from '@nialto-services/astro-form-submissions'
