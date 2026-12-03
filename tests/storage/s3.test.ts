@@ -1,4 +1,5 @@
 import { attachmentDisposition } from '#content-disposition.js'
+import { ObjectExistsError } from '#storage/object-exists-error.js'
 import { R2Storage } from '#storage/r2.js'
 import { S3StorageError } from '#storage/s3-storage-error.js'
 import { S3Storage, type S3StorageOptions } from '#storage/s3.js'
@@ -183,6 +184,61 @@ describe('S3Storage', () => {
     expect(await files.claim('abc')).toBe(true)
     expect((await files.get('abc'))?.filename).toBe('quote.pdf')
     await files.delete('abc')
+    expect(bucket.fileKeys()).toEqual([])
+  })
+
+  it('streams a known-length body with the same download metadata as a file', async () => {
+    const files = storage()
+    const bytes = encoder.encode('streamed bytes')
+
+    await files.putStream('key-2', new Response(bytes).body!, {
+      contentType: 'video/mp4',
+      filename: 'clip.mp4',
+      size: bytes.length
+    })
+
+    expect(bucket.objects.get('uploads/key-2')?.bytes).toEqual(bytes)
+    const object = await files.get('key-2')
+    expect(object?.contentType).toBe('video/mp4')
+    expect(object?.filename).toBe('clip.mp4')
+  })
+
+  it('refuses to stream over an object already stored under the key, keeping the original bytes', async () => {
+    const files = storage()
+    const original = encoder.encode('%PDF-1.7 original')
+    const swapped = encoder.encode('MZ executable bytes')
+    const options = { contentType: 'application/pdf', filename: 'quote.pdf', size: original.length }
+
+    await files.putStream('key-4', new Response(original).body!, options)
+    const second = files.putStream('key-4', new Response(swapped).body!, { ...options, size: swapped.length })
+
+    await expect(second).rejects.toBeInstanceOf(ObjectExistsError)
+    await expect(second).rejects.toMatchObject({ key: 'key-4' })
+    expect(bucket.objects.get('uploads/key-4')?.bytes).toEqual(original)
+  })
+
+  it('refuses to stream to a claimed key, even once its object has been deleted', async () => {
+    const files = storage()
+    const bytes = encoder.encode('%PDF-1.7 quote')
+    const options = { contentType: 'application/pdf', filename: 'quote.pdf', size: bytes.length }
+    await files.putStream('key-7', new Response(bytes).body!, options)
+    await files.claim('key-7')
+    await files.delete('key-7')
+
+    await expect(files.putStream('key-7', new Response(bytes).body!, options)).rejects.toBeInstanceOf(ObjectExistsError)
+    expect(bucket.fileKeys()).toEqual([])
+  })
+
+  it('refuses a stream shorter than its declared size', async () => {
+    const bytes = encoder.encode('%PDF-1.7 quote')
+
+    await expect(
+      storage().putStream('key-10', new Response(bytes).body!, {
+        contentType: 'application/pdf',
+        filename: 'quote.pdf',
+        size: bytes.length + 1
+      })
+    ).rejects.toThrow()
     expect(bucket.fileKeys()).toEqual([])
   })
 

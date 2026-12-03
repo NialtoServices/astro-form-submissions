@@ -16,7 +16,8 @@ every Upgrading section from the oldest version skipped to the newest.
   `secretAccessKey` and `prefix`; for R2, the endpoint is `https://<account-id>.r2.cloudflarestorage.com` and the
   region `auto`. It reads and writes objects exactly as `R2Storage` does, so the two can share a bucket, a prefix and
   its lifecycle rule, and a site can switch between them with uploads in flight. It implements everything direct
-  uploads need (`peek`, `readRange` and `claim`). Exported with `S3StorageOptions`.
+  uploads need (`peek`, `readRange` and `claim`), and `putStream`, so `WorkerUploadTarget` works with it too. Exported
+  with `S3StorageOptions`.
 - `S3StorageError`, thrown when the S3 API answers `S3Storage` with an unexpected status. It names the storage
   method, the key, the HTTP status and S3's error code, such as `SignatureDoesNotMatch` or `NoSuchBucket`, and never
   the credential.

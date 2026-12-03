@@ -1,7 +1,8 @@
 import { attachmentDisposition } from '#content-disposition.js'
+import { ObjectExistsError } from '#storage/object-exists-error.js'
 import { CLAIM_MARKER_SUFFIX, decodedFilename } from '#storage/object-layout.js'
 import { S3StorageError } from '#storage/s3-storage-error.js'
-import type { FileStorage, PeekedObject, PutOptions, StoredObject } from '#storage/storage.js'
+import type { FileStorage, PeekedObject, PutOptions, StoredObject, StreamPutOptions } from '#storage/storage.js'
 import { signHeaders } from '#uploads/sigv4.js'
 
 /** Options for constructing an {@link S3Storage}. */
@@ -158,6 +159,36 @@ export class S3Storage implements FileStorage {
     discard(response.body)
   }
 
+  async putStream(key: string, body: ReadableStream, options: StreamPutOptions): Promise<void> {
+    // Once a submission has claimed a key, its object may since have been deleted (a refusal, a rollback, an
+    // erasure request), and a grant still within its lifetime must not write a fresh one there.
+    if (await this.head('putStream', `${key}${CLAIM_MARKER_SUFFIX}`)) {
+      discard(body)
+      throw new ObjectExistsError(key)
+    }
+
+    // Workers only sends a stream of known length; FixedLengthStream declares it and errors the request if the bytes
+    // run short or long. It exists only in the Workers runtime, and Node's fetch holds the body to Content-Length.
+    const FixedLength = (globalThis as { FixedLengthStream?: new (length: number) => TransformStream })
+      .FixedLengthStream
+    const value = FixedLength ? body.pipeThrough(new FixedLength(options.size)) : body
+
+    // A grant stays valid for its whole lifetime while the bytes are type-checked only on submission, so an
+    // object that could be rewritten later would reach the recipient unchecked.
+    const response = await this.send(key, {
+      method: 'PUT',
+      headers: { ...this.metadataHeaders(options), 'Content-Length': String(options.size), 'If-None-Match': '*' },
+      body: value
+    })
+    if (response.status === 412 || response.status === 409) {
+      discard(response.body)
+      throw new ObjectExistsError(key)
+    }
+
+    await this.expectSuccess('putStream', key, response)
+    discard(response.body)
+  }
+
   async claim(key: string): Promise<boolean> {
     // The marker sits beside the object under the same prefix, so the lifecycle rule removes both. A 409 is S3
     // reporting a conditional write racing this one, which this claim must not count as won.
@@ -267,7 +298,10 @@ export class S3Storage implements FileStorage {
       region: this.options.region,
       service: 's3'
     })
-    return fetch(url, { method: request.method, headers, body: request.body })
+
+    // A stream body must be sent half-duplex, which the DOM typings don't yet declare.
+    const streaming = request.body instanceof ReadableStream ? { duplex: 'half' } : {}
+    return fetch(url, { method: request.method, headers, body: request.body, ...streaming } as RequestInit)
   }
 
   /** Throws an {@link S3StorageError} unless the response is a success, whose body is left for the caller. */

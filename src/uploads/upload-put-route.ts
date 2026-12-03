@@ -62,7 +62,7 @@ export function createUploadPutRoute(config: CreateUploadPutRouteConfig): APIRou
   assertValidSigningSecret(config.secret)
 
   if (typeof config.storage.putStream !== 'function') {
-    throw new Error('createUploadPutRoute needs a storage that implements `putStream` (R2Storage does).')
+    throw new Error('createUploadPutRoute needs a storage that implements `putStream` (R2Storage and S3Storage do).')
   }
 
   const putStream = config.storage.putStream.bind(config.storage)
