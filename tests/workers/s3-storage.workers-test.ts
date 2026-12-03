@@ -65,10 +65,12 @@ describe('S3Storage on the Workers runtime', () => {
 
     await files.putStream('key-1', new Response(bytes).body!, options)
     const short = files.putStream('key-2', new Response(bytes).body!, { ...options, size: bytes.length + 1 })
+    const long = files.putStream('key-3', new Response(bytes).body!, { ...options, size: bytes.length - 1 })
     const again = files.putStream('key-1', new Response(bytes).body!, options)
 
     expect(bucket.objects.get('uploads/key-1')?.bytes).toEqual(bytes)
     await expect(short).rejects.toThrow()
+    await expect(long).rejects.toThrow()
     await expect(again).rejects.toBeInstanceOf(ObjectExistsError)
     expect(bucket.fileKeys()).toEqual(['uploads/key-1'])
   })

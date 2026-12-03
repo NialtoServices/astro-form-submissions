@@ -217,6 +217,20 @@ export function describeS3StorageContract(name: string, backend: () => S3Contrac
       expect(await files.get('key-10')).toBeNull()
     })
 
+    it('refuses a stream longer than its declared size', async () => {
+      const files = storage()
+      const bytes = encoder.encode('%PDF-1.7 quote')
+
+      await expect(
+        files.putStream('key-11', new Response(bytes).body!, {
+          contentType: 'application/pdf',
+          filename: 'quote.pdf',
+          size: bytes.length - 1
+        })
+      ).rejects.toThrow()
+      expect(await files.get('key-11')).toBeNull()
+    })
+
     it('refuses with an error naming the method and S3 code, never the credential', async () => {
       const options = backend().options(prefixed())
 
