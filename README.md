@@ -569,19 +569,31 @@ trustworthy as the adapter's source for it. On Cloudflare it comes from the edge
 Node, Astro can take it from `X-Forwarded-For`, a header the client can send itself: with
 `security.allowedDomains` set, rotating it gives every request a fresh rate-limit bucket, and behind a
 proxy without it, every visitor shares the proxy's address. Where that applies, pass the routes a
-`clientAddress` resolver that reads only what your own infrastructure vouches for, such as the hop your
-reverse proxy appends:
+`clientAddress` resolver that reads only what your own infrastructure vouches for.
+
+Behind reverse proxies of your own, that is `forwardedClientAddress`. Each proxy appends the address it received the
+request from to `X-Forwarded-For`, so the client is the entry as many places from the right as there are proxies.
+Everything left of it is whatever the client sent: reading the first entry, as a quick resolver might, lets a client
+pick a fresh rate-limit bucket for every request.
 
 ```ts
-// Behind exactly one reverse proxy that appends the connecting address to X-Forwarded-For.
-const clientAddress: ClientAddressResolver = ({ request }) =>
-  request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
+import { forwardedClientAddress } from '@nialto-services/astro-form-submissions'
+
+// Behind one reverse proxy (Traefik, Caddy, nginx); a CDN in front of it makes two.
+const clientAddress = forwardedClientAddress({ trustedProxies: 1 })
 
 createFormRoute({ schema, clientAddress, guards, inspectors, dispatchers })
 createUploadRoute({ schema, clientAddress, guards, inspectors, target, secret })
 ```
 
-The resolver feeds every stage, so the rate limit, Turnstile and your own guards agree on one address.
+It resolves no address when the header is missing, holds fewer entries than `trustedProxies`, or holds something
+other than an IP address where the client should be. It never falls back to the connecting address, which a client
+reaching the server directly could choose. With no address the rate limit lets the request through and logs
+`rate-limit.no-client-key`, and Turnstile is asked without a `remoteip`, so serve the site only through those
+proxies.
+
+The resolver feeds every stage, so the rate limit, Turnstile and your own guards agree on one address. For any
+other setup, a `ClientAddressResolver` is a function from the Astro context to an address.
 
 **The route caps the body it reads.** `maxBodyBytes` (default 1 MiB, plus each `FileUploads` and `FileAttachments`
 enricher's `maxTotalBytes`) bounds what the route parses after the guards have run: a declared `Content-Length` over it

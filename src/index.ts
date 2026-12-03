@@ -158,6 +158,7 @@ export {
 } from '#route.js'
 
 export type { ClientAddressResolver } from '#admission.js'
+export { forwardedClientAddress, type ForwardedClientAddressOptions } from '#forwarded-client-address.js'
 
 export { defaultErrorReporter, type ErrorReportContext, type ErrorReporter } from '#reporting.js'
 export { SubmissionVerdictError, type ReportedVerdictAction } from '#submission-verdict-error.js'

@@ -9,6 +9,14 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+### Added
+
+- `forwardedClientAddress({ trustedProxies })`, a `clientAddress` resolver for a site behind reverse proxies of its
+  own, such as a Node server behind Traefik. It reads `X-Forwarded-For` from the right, as many entries as there are
+  trusted proxies, so the client can't choose its own rate-limit key by writing the header. It resolves no address
+  when the header is missing or too short, or the entry isn't an IP address, rather than falling back to the
+  connecting address. `trustedProxies` is required. Exported with `ForwardedClientAddressOptions`.
+
 ## [0.7.0] - 2026-12-03
 
 A site that runs outside Cloudflare Workers, on Node say, can store and serve uploads in an R2 or S3 bucket through

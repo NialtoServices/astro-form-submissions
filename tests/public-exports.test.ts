@@ -72,6 +72,7 @@ describe('package entry', () => {
       'escapeDiscordMarkdown',
       'formDataToObject',
       'formError',
+      'forwardedClientAddress',
       'getField',
       'jsonError',
       'jsonFormError',
