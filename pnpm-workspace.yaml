@@ -5,3 +5,8 @@ allowBuilds:
   # the tests use msw on Node alone.
   msw: false
   workerd: true
+
+# Security fix for a version a dependent pins exactly: ws by miniflare (through @cloudflare/vitest-plugin). It can go
+# once `pnpm audit` stays clean without it.
+overrides:
+  'ws@<8.23.0': ^8.23.1
