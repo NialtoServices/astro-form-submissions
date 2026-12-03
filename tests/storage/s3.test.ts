@@ -86,6 +86,16 @@ describe('S3Storage', () => {
     expect((await storage().get('abc'))?.filename).toBeUndefined()
   })
 
+  it('downloads an object whose filename comes back RFC 2047-encoded with no filename rather than a garbled one', async () => {
+    bucket.objects.set('uploads/abc', {
+      bytes: new Uint8Array([1]),
+      httpMetadata: { contentType: 'application/pdf' },
+      customMetadata: { filename: '=?UTF-8?B?S2l0Y2hlbiDigJMgYmVmb3JlLnBkZg==?=' }
+    })
+
+    expect((await storage().get('abc'))?.filename).toBeUndefined()
+  })
+
   it('treats a conflicting conditional write as a lost claim', async () => {
     server.use(
       http.put(`${ENDPOINT}/files-example/uploads/key-9.claimed`, () => new HttpResponse(null, { status: 409 }))
@@ -101,6 +111,17 @@ describe('S3Storage', () => {
 
     expect(await files.peek('k', 4)).toEqual({ size: 10, contentType: 'text/plain', header: encoder.encode('0123') })
     expect(await files.readRange('k', 2, 3)).toEqual(encoder.encode('234'))
+  })
+
+  it('refuses to guess the size of an object a store reports without a length', async () => {
+    bucket.seedPresignedUpload('uploads/k', encoder.encode('0123456789'), 'text/plain', 'digits.txt')
+    bucket.seedPresignedUpload('uploads/empty', new Uint8Array(), 'text/plain', 'empty.txt')
+    endpoint.ignoresRanges = true
+    endpoint.omitsContentLength = true
+    const files = storage()
+
+    await expect(files.peek('k', 4)).rejects.toThrow('could not tell the size of "k"')
+    await expect(files.peek('empty', 0)).rejects.toThrow('could not tell the size of "empty"')
   })
 
   it('throws on a server error rather than reporting the object absent', async () => {

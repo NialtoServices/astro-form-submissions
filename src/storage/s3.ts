@@ -50,6 +50,17 @@ interface S3Request {
 /** A `x-amz-meta-filename` value that survives the trip through an HTTP header unchanged. */
 const PRINTABLE_ASCII = /^[\x20-\x7e]+$/
 
+/** An RFC 2047 encoded word, the form S3 may send a non-ASCII metadata value back in. */
+const ENCODED_WORD = /^=\?.*\?=$/
+
+/** A byte count from a header, or `undefined` when the header is absent or isn't one. */
+function byteCount(value: string | null | undefined): number | undefined {
+  if (value === null || value === undefined || !/^\d+$/.test(value)) return undefined
+
+  const count = Number(value)
+  return Number.isSafeInteger(count) ? count : undefined
+}
+
 /**
  * Reads the bytes at `[offset, offset + length)` of a response body and cancels the rest, so a body larger than
  * the slice is never read in full.
@@ -96,6 +107,10 @@ function discard(stream: ReadableStream | ReadableStreamDefaultReader | null | u
  * same claim markers, an `attachment` disposition and the percent-encoded filename. So adapters can share a bucket,
  * and a site can switch between them with uploads in flight. One difference: a non-ASCII filename that
  * `R2Storage` stored through the binding reads back here as no filename, so its download takes a generic name.
+ *
+ * The store must refuse a `PUT` carrying `If-None-Match: *` over an existing object, as R2, AWS S3 and current
+ * MinIO do: upload receipts and grants are single-use only because of it. A store that overwrites instead lets one
+ * receipt serve any number of submissions, silently. `tests/storage/s3-server.test.ts` checks a store for it.
  */
 export class S3Storage implements FileStorage {
   private readonly endpoint: URL
@@ -145,7 +160,7 @@ export class S3Storage implements FileStorage {
       body: response.body ?? new Response().body ?? new ReadableStream(),
       contentType: response.headers.get('content-type') ?? undefined,
       filename:
-        filename !== null && PRINTABLE_ASCII.test(filename)
+        filename !== null && PRINTABLE_ASCII.test(filename) && !ENCODED_WORD.test(filename)
           ? filename
           : decodedFilename(response.headers.get('x-amz-meta-filename-uri') ?? undefined)
     }
@@ -223,12 +238,12 @@ export class S3Storage implements FileStorage {
 
     // A 206 carries the whole object's size after the slash of its Content-Range; a 200 means the range was
     // ignored, and its Content-Length is the whole object's.
-    const size = Number(
+    const size = byteCount(
       response.status === 206
         ? response.headers.get('content-range')?.match(/\/(\d+)$/)?.[1]
         : response.headers.get('content-length')
     )
-    if (!Number.isSafeInteger(size)) {
+    if (size === undefined) {
       discard(response.body)
       throw new Error(`S3Storage.peek could not tell the size of "${key}" from the response.`)
     }
@@ -276,10 +291,12 @@ export class S3Storage implements FileStorage {
     if (response.status === 404) return null
 
     await this.expectSuccess(method, key, response)
-    return {
-      size: Number(response.headers.get('content-length') ?? 0),
-      contentType: response.headers.get('content-type') ?? undefined
-    }
+
+    const size = byteCount(response.headers.get('content-length'))
+    if (size === undefined)
+      throw new Error(`S3Storage.${method} could not tell the size of "${key}" from the response.`)
+
+    return { size, contentType: response.headers.get('content-type') ?? undefined }
   }
 
   private async send(key: string, request: S3Request): Promise<Response> {

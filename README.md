@@ -1072,7 +1072,10 @@ files, moves them to storage, and exposes the resulting links on `context.resour
 >   that's the same bucket and token `R2PresignedUploadTarget` uses.
 >
 > Both implement everything [Direct uploads](#direct-uploads) need (`peek`, `readRange`, `claim`, and `putStream`
-> behind `WorkerUploadTarget`). `FileStorage` is a small `put`/`get`/`delete` interface, so another backend is
+> behind `WorkerUploadTarget`). For `S3Storage`, the store must also refuse a write carrying `If-None-Match: *`
+> over an existing object, as R2, AWS S3 and current MinIO do. Receipts are single-use only because of it, and a
+> store that overwrites instead lets one receipt serve any number of submissions without an error. The package's
+> `tests/storage/s3-server.test.ts` checks a store for it (see `tests/README.md`). `FileStorage` is a small `put`/`get`/`delete` interface, so another backend is
 > one adapter away.
 
 ```ts

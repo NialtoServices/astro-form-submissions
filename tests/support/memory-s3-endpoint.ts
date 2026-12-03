@@ -39,6 +39,9 @@ export class MemoryS3Endpoint {
   /** When set, GETs answer 200 with the whole object whatever `Range` asks, as a store or proxy that drops it would. */
   ignoresRanges = false
 
+  /** When set, GETs and HEADs leave out `Content-Length`, as a proxy that re-chunks or compresses a body may. */
+  omitsContentLength = false
+
   constructor(
     readonly bucket: MemoryBucket,
     private readonly options: MemoryS3EndpointOptions
@@ -126,7 +129,7 @@ export class MemoryS3Endpoint {
       headers.set('Content-Range', `bytes ${start}-${end}/${size}`)
     }
 
-    headers.set('Content-Length', String(bytes.length))
+    if (!this.omitsContentLength) headers.set('Content-Length', String(bytes.length))
     return new Response(request.method === 'HEAD' ? null : bytes, { status, headers })
   }
 
