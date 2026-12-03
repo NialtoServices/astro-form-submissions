@@ -170,7 +170,10 @@ export class S3Storage implements FileStorage {
 
   async delete(key: string): Promise<void> {
     const response = await this.send(key, { method: 'DELETE' })
-    if (response.status === 404) return discard(response.body)
+    if (response.status === 404) {
+      discard(response.body)
+      return
+    }
 
     await this.expectSuccess('delete', key, response)
     discard(response.body)
@@ -259,7 +262,10 @@ export class S3Storage implements FileStorage {
 
   async readRange(key: string, offset: number, length: number): Promise<Uint8Array | null> {
     const response = length > 0 ? await this.ranged(key, offset, length) : undefined
-    if (!response) return (await this.head('readRange', key)) && new Uint8Array()
+    if (!response) {
+      const head = await this.head('readRange', key)
+      return head ? new Uint8Array() : null
+    }
 
     if (response.status === 404) {
       discard(response.body)

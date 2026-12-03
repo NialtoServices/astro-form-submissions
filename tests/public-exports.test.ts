@@ -9,9 +9,9 @@ describe('package entry', () => {
       DiscordDeliveryError: expect.any(Function),
       EmailRecipientError: expect.any(Function),
       ObjectExistsError: expect.any(Function),
-      S3StorageError: expect.any(Function),
       OperationalError: expect.any(Function),
       PostmarkDeliveryError: expect.any(Function),
+      S3StorageError: expect.any(Function),
       SubmissionVerdictError: expect.any(Function),
       defaultErrorReporter: expect.any(Function)
     })
