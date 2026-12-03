@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { EmailDispatcher } from '#dispatchers/email.js'
 import { PostmarkTransport } from '#dispatchers/postmark.js'
 import { submissionNotificationTemplates } from '#dispatchers/submission-notification.js'
@@ -11,6 +12,8 @@ import { RateLimitGuard } from '#guards/rate-limit.js'
 import { TurnstileInspector } from '#inspectors/turnstile.js'
 import { createFormRoute } from '#route.js'
 import { R2Storage } from '#storage/r2.js'
+import { S3Storage } from '#storage/s3.js'
+import type { FileStorage } from '#storage/storage.js'
 import { R2PresignedUploadTarget } from '#uploads/r2-presigned-upload-target.js'
 import { createUploadPutRoute } from '#uploads/upload-put-route.js'
 import { createUploadRoute } from '#uploads/upload-route.js'
@@ -23,6 +26,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { z } from 'zod'
 import { makeRouteContext } from '../support/harness.js'
 import { MemoryBucket } from '../support/memory-bucket.js'
+import { MemoryS3Endpoint } from '../support/memory-s3-endpoint.js'
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 const POSTMARK_URL = 'https://api.postmarkapp.com/email'
@@ -67,9 +71,15 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers())
 
 /** A site wired as a real one would be: every route sharing one bucket, prefix and secret. */
-function site(target: UploadTarget, { guards = [] }: { guards?: Guard[] } = {}) {
+function site(
+  target: UploadTarget,
+  {
+    guards = [],
+    storage: makeStorage = (bucket) => new R2Storage({ bucket, prefix: 'uploads/' })
+  }: { guards?: Guard[]; storage?: (bucket: MemoryBucket) => FileStorage } = {}
+) {
   const bucket = new MemoryBucket()
-  const storage = new R2Storage({ bucket, prefix: 'uploads/' })
+  const storage = makeStorage(bucket)
   const turnstile = new TurnstileInspector({ secretKey: 'turnstile-secret' })
   const limits = { maxFiles: 5, maxFileBytes: 100 * 1024 * 1024, maxTotalBytes: 100 * 1024 * 1024 }
 
@@ -311,5 +321,107 @@ describe('direct uploads presigned to R2 (production)', () => {
     const downloaded = await download(fileRoute, emailedLinks()[0]!)
     expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(PNG)
     expect(downloaded.headers.get('Content-Disposition')).toContain("UTF-8''Kitchen%20%E2%80%93%20before.png")
+  })
+})
+
+describe('direct uploads presigned to R2 and read back over the S3 API (a Node site)', () => {
+  const R2_ENDPOINT = 'https://0123456789abcdef.r2.cloudflarestorage.com'
+  const CREDENTIAL = { accessKeyId: 'R2ACCESSKEY', secretAccessKey: 'r2-secret-access-key' }
+  const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+  /** A Node site's routes: presigned uploads to R2, read back by S3Storage through R2's S3 API. */
+  function nodeSite() {
+    const target = new R2PresignedUploadTarget({
+      accountId: '0123456789abcdef',
+      bucket: 'files-example',
+      prefix: 'uploads/',
+      ...CREDENTIAL
+    })
+    const routes = site(target, {
+      storage: () =>
+        new S3Storage({
+          endpoint: R2_ENDPOINT,
+          region: 'auto',
+          bucket: 'files-example',
+          prefix: 'uploads/',
+          ...CREDENTIAL
+        })
+    })
+    const endpoint = new MemoryS3Endpoint(routes.bucket, { bucketName: 'files-example', region: 'auto', ...CREDENTIAL })
+    server.use(http.all(`${R2_ENDPOINT}/*`, ({ request }) => endpoint.handle(request)))
+    return routes
+  }
+
+  /** PUTs a file to R2 exactly as the browser follows a presigned instruction. */
+  function putPresigned(upload: { url: string; headers: Record<string, string> }, file: File) {
+    return fetch(upload.url, {
+      method: 'PUT',
+      headers: { ...upload.headers, 'Content-Length': String(file.size) },
+      body: file
+    })
+  }
+
+  async function wordDocument() {
+    const bytes = await readFile(new URL('../fixtures/files/cv.docx', import.meta.url))
+    return new File([bytes], 'CV – Ada.docx', { type: DOCX })
+  }
+
+  it('takes a presigned Word document from upload to emailed link to download', async () => {
+    const { uploadRoute, formRoute, fileRoute } = nodeSite()
+    const cv = await wordDocument()
+    const { uploads } = await requestUploads(uploadRoute, [cv])
+    expect((await putPresigned(uploads![0]!, cv)).status).toBe(200)
+
+    expect((await submitReceipts(formRoute, [uploads![0]!.receipt])).status).toBe(200)
+
+    const downloaded = await download(fileRoute, emailedLinks()[0]!)
+    expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(new Uint8Array(await cv.arrayBuffer()))
+    expect(downloaded.headers.get('Content-Type')).toBe(DOCX)
+    expect(downloaded.headers.get('Content-Disposition')).toContain("UTF-8''CV%20%E2%80%93%20Ada.docx")
+  })
+
+  it('deletes a presigned upload when the owner email fails', async () => {
+    const { uploadRoute, formRoute, bucket } = nodeSite()
+    const { uploads } = await requestUploads(uploadRoute, [quote])
+    await putPresigned(uploads![0]!, quote)
+
+    postmarkStatus = 500
+    const failed = await submitReceipts(formRoute, [uploads![0]!.receipt])
+
+    expect(failed.status).toBe(502)
+    expect(bucket.fileKeys()).toEqual([])
+  })
+
+  it('accepts a receipt for one submission only', async () => {
+    const { uploadRoute, formRoute, fileRoute } = nodeSite()
+    const { uploads } = await requestUploads(uploadRoute, [quote])
+    await putPresigned(uploads![0]!, quote)
+    expect((await submitReceipts(formRoute, [uploads![0]!.receipt])).status).toBe(200)
+    const [link] = emailedLinks()
+
+    const replayed = await submitReceipts(formRoute, [uploads![0]!.receipt], 'token-3')
+
+    expect(replayed.status).toBe(400)
+    expect(postmarkRequests).toHaveLength(1)
+    expect(new Uint8Array(await (await download(fileRoute, link!)).arrayBuffer())).toEqual(PDF)
+  })
+
+  it('reads back a presigned upload with R2Storage and S3Storage alike', async () => {
+    const { uploadRoute, bucket } = nodeSite()
+    const { uploads } = await requestUploads(uploadRoute, [photo])
+    await putPresigned(uploads![0]!, photo)
+    const objectKey = new URL(uploads![0]!.url).pathname.replace('/files-example/uploads/', '')
+    const r2 = new R2Storage({ bucket, prefix: 'uploads/' })
+    const s3 = new S3Storage({
+      endpoint: R2_ENDPOINT,
+      region: 'auto',
+      bucket: 'files-example',
+      prefix: 'uploads/',
+      ...CREDENTIAL
+    })
+
+    expect(await s3.peek(objectKey, 8)).toEqual(await r2.peek(objectKey, 8))
+    expect((await s3.get(objectKey))?.filename).toBe('Kitchen – before.png')
+    expect((await r2.get(objectKey))?.filename).toBe('Kitchen – before.png')
   })
 })
