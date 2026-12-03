@@ -24,6 +24,8 @@ every Upgrading section from the oldest version skipped to the newest.
 ### Fixed
 
 - `S3Storage.get` gives an empty body for an object a store returns without one, where reading it never finished.
+- An `S3StorageError` from `S3Storage.putStream`'s check for a claimed key names the key passed in, rather than the
+  claim marker beside it.
 
 ## [0.8.0] - 2026-12-03
 

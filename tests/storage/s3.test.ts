@@ -157,6 +157,18 @@ describe('S3Storage', () => {
     await expect(storage().peek('abc', 8)).rejects.toThrow(/HTTP 500/)
   })
 
+  it("names the caller's key when checking a stream's claim fails", async () => {
+    server.use(http.head(`${ENDPOINT}/*`, () => new HttpResponse(null, { status: 500 })))
+
+    const failure = storage().putStream('abc', new Response('bytes').body!, {
+      contentType: 'text/plain',
+      filename: 'a.txt',
+      size: 5
+    })
+
+    await expect(failure).rejects.toMatchObject({ method: 'putStream', key: 'abc', status: 500 })
+  })
+
   it.each(['region', 'bucket', 'accessKeyId', 'secretAccessKey'] as const)(
     'refuses construction without a %s',
     (name) => {

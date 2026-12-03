@@ -179,7 +179,7 @@ export class S3Storage implements FileStorage {
   async putStream(key: string, body: ReadableStream, options: StreamPutOptions): Promise<void> {
     // Once a submission has claimed a key, its object may since have been deleted (a refusal, a rollback, an
     // erasure request), and a grant still within its lifetime must not write a fresh one there.
-    if (await this.head('putStream', `${key}${CLAIM_MARKER_SUFFIX}`)) {
+    if (await this.head('putStream', key, `${key}${CLAIM_MARKER_SUFFIX}`)) {
       discard(body)
       throw new ObjectExistsError(key)
     }
@@ -287,9 +287,15 @@ export class S3Storage implements FileStorage {
     return undefined
   }
 
-  /** The object's size and stored type, or `null` when it does not exist. */
-  private async head(method: string, key: string): Promise<ObjectHead | null> {
-    const response = await this.send(key, { method: 'HEAD' })
+  /**
+   * The object's size and stored type, or `null` when it does not exist.
+   *
+   * @param method - The public method asking, which a failure names.
+   * @param key - The caller's key, which a failure names.
+   * @param objectKey - The object to read, when it isn't `key` itself (a claim marker, say).
+   */
+  private async head(method: string, key: string, objectKey = key): Promise<ObjectHead | null> {
+    const response = await this.send(objectKey, { method: 'HEAD' })
     if (response.status === 404) return null
 
     await this.expectSuccess(method, key, response)
