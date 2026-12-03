@@ -108,8 +108,8 @@ export function describeS3StorageContract(name: string, backend: () => S3Contrac
       expect(await files.readRange('missing', 0, 4)).toBeNull()
     })
 
-    it('round-trips a prefix with spaces, plus signs and accents', async () => {
-      const files = new S3Storage(backend().options(prefixed('2026 Q4+ é/')))
+    it("round-trips a prefix with spaces, plus signs, accents and RFC 3986's reserved !'()*", async () => {
+      const files = new S3Storage(backend().options(prefixed("2026 Q4+ é (Ada's)!*/")))
 
       await files.put('abc', pdf('%PDF-1.7 quote'), { contentType: 'application/pdf', filename: 'quote.pdf' })
 

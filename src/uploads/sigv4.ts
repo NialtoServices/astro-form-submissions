@@ -88,7 +88,7 @@ interface CanonicalRequestOptions {
  * Percent-encodes per RFC 3986, as SigV4 requires: `encodeURIComponent` leaves `!'()*` unescaped, which
  * the canonical form does not.
  */
-function encodeRFC3986(value: string): string {
+export function encodeRFC3986(value: string): string {
   return encodeURIComponent(value).replace(
     /[!'()*]/g,
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`

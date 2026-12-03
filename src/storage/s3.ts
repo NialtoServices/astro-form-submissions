@@ -4,7 +4,7 @@ import { ObjectExistsError } from '#storage/object-exists-error.js'
 import { CLAIM_MARKER_SUFFIX, decodedFilename } from '#storage/object-layout.js'
 import { S3StorageError } from '#storage/s3-storage-error.js'
 import type { FileStorage, PeekedObject, PutOptions, StoredObject, StreamPutOptions } from '#storage/storage.js'
-import { signHeaders } from '#uploads/sigv4.js'
+import { encodeRFC3986, signHeaders } from '#uploads/sigv4.js'
 
 /** Options for constructing an {@link S3Storage}. */
 export interface S3StorageOptions {
@@ -302,10 +302,11 @@ export class S3Storage implements FileStorage {
   }
 
   private async send(key: string, request: S3Request): Promise<Response> {
-    // Each segment goes out percent-encoded, so no server can read a `+` in a key as a space, as some still do.
+    // Each segment goes out in the canonical form SigV4 signs, so a server reading a `+` in a key as a space, or
+    // signing the path exactly as received, still agrees with the signature.
     const url = new URL(this.endpoint)
     url.pathname = ['', this.options.bucket, ...`${this.options.prefix ?? ''}${key}`.split('/')]
-      .map(encodeURIComponent)
+      .map(encodeRFC3986)
       .join('/')
 
     const headers = await signHeaders({

@@ -58,6 +58,20 @@ describe('S3Storage', () => {
     expect(stored?.customMetadata['filename-uri']).toBe(encodeURIComponent('Kitchen – before.pdf'))
   })
 
+  it('sends each key segment encoded exactly as SigV4 signs it', async () => {
+    const paths: string[] = []
+    server.use(
+      http.get(`${ENDPOINT}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname)
+        return new HttpResponse(null, { status: 404 })
+      })
+    )
+
+    await storage({ prefix: "Q4+ (Ada's)!*/" }).get('a b')
+
+    expect(paths).toEqual(['/files-example/Q4%2B%20%28Ada%27s%29%21%2A/a%20b'])
+  })
+
   it('reads the filename R2Storage stores', async () => {
     await new R2Storage({ bucket, prefix: 'uploads/' }).put('abc', pdf('%PDF'), {
       contentType: 'application/pdf',
