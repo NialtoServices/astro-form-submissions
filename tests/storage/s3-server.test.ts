@@ -5,7 +5,11 @@ import { describeS3StorageContract } from './s3-contract.js'
 // The contract against a real S3 server, which tests/README.md explains how to start. Without one configured the
 // suite is skipped, so `pnpm test` never needs Docker.
 const ENDPOINT = process.env.S3_TEST_ENDPOINT
-const BUCKET = 'astro-form-submissions-test'
+
+// A named bucket is used as it is, since a credential scoped to one bucket's objects can't create one; otherwise the
+// suite creates its own.
+const EXISTING_BUCKET = process.env.S3_TEST_BUCKET
+const BUCKET = EXISTING_BUCKET ?? 'astro-form-submissions-test'
 
 describe.skipIf(!ENDPOINT)('S3Storage against a real S3 server', () => {
   const options = (prefix: string) => ({
@@ -18,6 +22,8 @@ describe.skipIf(!ENDPOINT)('S3Storage against a real S3 server', () => {
   })
 
   beforeAll(async () => {
+    if (EXISTING_BUCKET) return
+
     const { endpoint, region, accessKeyId, secretAccessKey } = options('')
     const url = new URL(`/${BUCKET}`, endpoint)
     const headers = await signHeaders({ method: 'PUT', url, accessKeyId, secretAccessKey, region, service: 's3' })

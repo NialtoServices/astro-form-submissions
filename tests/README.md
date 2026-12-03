@@ -70,6 +70,10 @@ S3_TEST_ENDPOINT=http://127.0.0.1:9000 S3_TEST_ACCESS_KEY_ID=contract-user \
 docker stop s3-contract
 ```
 
+To check another store, such as an R2 bucket, point the same variables at it, add `S3_TEST_REGION` (`auto` for
+R2) and name an existing bucket in `S3_TEST_BUCKET`, which a credential scoped to one bucket's objects needs. Each run
+writes under `contract/` in that bucket and leaves its objects there, so use a scratch bucket or clear the prefix after.
+
 A test that passes in memory but fails against the server means the in-memory endpoint believes something S3 doesn't:
 correct the endpoint, never the contract.
 
