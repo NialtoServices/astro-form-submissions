@@ -60,7 +60,7 @@
     "aws4fetch": "^1.0.20",
     "content-disposition": "^3.1.0",
     "email-addresses": "^5.0.0",
-    "eslint": "^10.6.0",
+    "eslint": "^10.16.0",
     "fast-check": "^4.11.0",
     "happy-dom": "^20.14.6",
     "msw": "^2.15.0",
