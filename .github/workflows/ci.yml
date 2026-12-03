@@ -34,7 +34,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm check
 
-      # The S3Storage contract also runs against a real S3 server (tests/storage/s3-server.test.ts), so the in-memory
+      # The S3Storage contract also runs against a real S3 server, on Node and inside workerd, so the in-memory
       # endpoint's beliefs about S3 are checked on every push. The image is pinned by digest, like the actions above;
       # a `services:` container can't be given the `server` command, so it starts here. The credential guards only
       # this throwaway container.
@@ -51,6 +51,10 @@ jobs:
           S3_TEST_ACCESS_KEY_ID: contract-user
           S3_TEST_SECRET_ACCESS_KEY: contract-secret-key
       - run: pnpm test:workers
+        env:
+          S3_TEST_ENDPOINT: http://127.0.0.1:9000
+          S3_TEST_ACCESS_KEY_ID: contract-user
+          S3_TEST_SECRET_ACCESS_KEY: contract-secret-key
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:browser
