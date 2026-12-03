@@ -16,7 +16,7 @@ let endpoint: MemoryS3Endpoint
 
 const server = setupServer(http.all(`${ENDPOINT}/*`, ({ request }) => endpoint.handle(request)))
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(() => {
   bucket = new MemoryBucket()
