@@ -9,6 +9,11 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+A site behind its own reverse proxy can resolve each visitor's address with a ready-made resolver, so the rate limit
+and Turnstile see the visitor rather than the proxy.
+
 ### Added
 
 - `forwardedClientAddress({ trustedProxies })`, a `clientAddress` resolver for a site behind reverse proxies of its
@@ -541,7 +546,8 @@ The first release.
 - Helpers for bespoke flows: `jsonOk`, `jsonError`, `jsonFormError`, `jsonValidationError`, `getField`,
   `formDataToObject` and `mapIssues`.
 
-[Unreleased]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.4.0...v0.5.0
