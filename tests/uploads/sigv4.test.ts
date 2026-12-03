@@ -1,4 +1,4 @@
-import { presignURL } from '#uploads/sigv4.js'
+import { presignURL, signHeaders } from '#uploads/sigv4.js'
 import { AwsClient } from 'aws4fetch'
 import { describe, expect, it } from 'vitest'
 
@@ -91,5 +91,87 @@ describe('presignURL', () => {
         expiresInSeconds
       })
     ).rejects.toThrow('1 to 604800 seconds')
+  })
+})
+
+describe('signHeaders', () => {
+  it("reproduces AWS's published header signing example", async () => {
+    // "Signature Calculations for the Authorization Header: Transferring Payload in a Single Chunk", Example: GET
+    // Object, in the Amazon S3 API reference.
+    const headers = await signHeaders({
+      method: 'GET',
+      url: new URL('https://examplebucket.s3.amazonaws.com/test.txt'),
+      headers: {
+        Range: 'bytes=0-9',
+        'x-amz-content-sha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+      },
+      accessKeyId: AWS_EXAMPLE.accessKeyId,
+      secretAccessKey: AWS_EXAMPLE.secretAccessKey,
+      region: 'us-east-1',
+      service: 's3',
+      date: AWS_EXAMPLE.date
+    })
+
+    const authorization = headers.get('authorization')
+    expect(authorization).toContain('Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request')
+    expect(authorization).toContain('SignedHeaders=host;range;x-amz-content-sha256;x-amz-date')
+    expect(authorization).toContain('Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41')
+  })
+
+  it('signs a conditional PUT with metadata exactly as aws4fetch does', async () => {
+    const objectURL = 'https://0123456789abcdef.r2.cloudflarestorage.com/uploads-bucket/uploads/9f1c%20key.mov'
+    const headers = {
+      'Content-Disposition': 'attachment; filename="Garden - before.mov"',
+      'Content-Type': 'video/quicktime',
+      'If-None-Match': '*',
+      'x-amz-meta-filename-uri': 'Garden%20%E2%80%93%20before.mov'
+    }
+
+    const signed = await signHeaders({
+      method: 'PUT',
+      url: new URL(objectURL),
+      headers,
+      accessKeyId: 'R2ACCESSKEY',
+      secretAccessKey: 'r2-secret-access-key',
+      region: 'auto',
+      service: 's3',
+      date: new Date('2026-10-02T12:34:56Z')
+    })
+
+    const client = new AwsClient({
+      accessKeyId: 'R2ACCESSKEY',
+      secretAccessKey: 'r2-secret-access-key',
+      region: 'auto',
+      service: 's3'
+    })
+    const reference = await client.sign(
+      new Request(objectURL, {
+        method: 'PUT',
+        headers: { ...headers, 'X-Amz-Content-Sha256': 'UNSIGNED-PAYLOAD' }
+      }),
+      { aws: { datetime: '20261002T123456Z', allHeaders: true } }
+    )
+
+    const parts = (value: string | null) => ({
+      signedHeaders: value?.match(/SignedHeaders=([^,]+)/)?.[1],
+      signature: value?.match(/Signature=([0-9a-f]+)/)?.[1]
+    })
+    expect(parts(signed.get('authorization'))).toEqual(parts(reference.headers.get('authorization')))
+  })
+
+  it('keeps the caller’s headers and defaults the payload hash to UNSIGNED-PAYLOAD', async () => {
+    const signed = await signHeaders({
+      method: 'PUT',
+      url: new URL('https://s3.example/bucket/key'),
+      headers: { 'Content-Type': 'application/pdf' },
+      accessKeyId: 'KEY',
+      secretAccessKey: 'SECRET',
+      region: 'us-east-1',
+      service: 's3'
+    })
+
+    expect(signed.get('content-type')).toBe('application/pdf')
+    expect(signed.get('x-amz-content-sha256')).toBe('UNSIGNED-PAYLOAD')
+    expect(signed.get('x-amz-date')).toMatch(/^\d{8}T\d{6}Z$/)
   })
 })
