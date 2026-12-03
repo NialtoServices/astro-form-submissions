@@ -9,6 +9,11 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+A site that runs outside Cloudflare Workers, on Node say, can store and serve uploads in an R2 or S3 bucket through
+its S3 API.
+
 ### Added
 
 - `S3Storage`, a `FileStorage` that reaches a bucket over the S3 API with a credential rather than a binding, for a
@@ -528,7 +533,8 @@ The first release.
 - Helpers for bespoke flows: `jsonOk`, `jsonError`, `jsonFormError`, `jsonValidationError`, `getField`,
   `formDataToObject` and `mapIssues`.
 
-[Unreleased]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/NialtoServices/astro-form-submissions/compare/v0.3.1...v0.4.0
