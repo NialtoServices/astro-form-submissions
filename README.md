@@ -1063,11 +1063,35 @@ files, moves them to storage, and exposes the resulting links on `context.resour
 **rollback**, so files no delivery sent are deleted rather than orphaned (`exposesResources` under
 [Dispatchers](#dispatchers) gives the rule).
 
-> **Storage today is Cloudflare R2.** `R2Storage` is the only shipped `FileStorage` adapter, so the
-> examples below use a Cloudflare R2 binding — `env` is the request-time binding from
-> [The route](#the-route)'s Cloudflare note. `FileStorage` is a small `put`/`get`/`delete` interface,
-> so another backend (S3, a dev disk, …) is one adapter away. [Direct uploads](#direct-uploads) also need
-> its optional `peek` and `claim` (and `putStream` behind `WorkerUploadTarget`), which `R2Storage` implements.
+> **Pick the storage by runtime.** Two `FileStorage` adapters ship, and they store identical objects, so
+> they can share a bucket, a prefix and its lifecycle rule:
+>
+> - **`R2Storage`**, inside a Cloudflare Worker, through the bucket binding. The examples below use it;
+>   `env` is the request-time binding from [The route](#the-route)'s Cloudflare note.
+> - **`S3Storage`**, anywhere else (a Node server, say), through the bucket's S3 API with an API token. For R2
+>   that's the same bucket and token `R2PresignedUploadTarget` uses.
+>
+> Both implement everything [Direct uploads](#direct-uploads) need (`peek`, `readRange`, `claim`, and `putStream`
+> behind `WorkerUploadTarget`). `FileStorage` is a small `put`/`get`/`delete` interface, so another backend is
+> one adapter away.
+
+```ts
+// On Node: R2 through its S3 API, with the credentials from process.env
+const r2 = requireEnv(process.env, ['R2_ACCOUNT_ID', 'UPLOADS_BUCKET_NAME', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'])
+const storage = new S3Storage({
+  endpoint: `https://${r2.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  region: 'auto', // R2's; an AWS S3 bucket takes its own region
+  bucket: r2.UPLOADS_BUCKET_NAME,
+  accessKeyId: r2.R2_ACCESS_KEY_ID,
+  secretAccessKey: r2.R2_SECRET_ACCESS_KEY,
+  prefix: 'uploads/'
+})
+```
+
+Because the objects are identical, a site moving off Workers can swap `R2Storage` for `S3Storage` with uploads in
+flight and links already emailed. One thing doesn't carry over: `R2Storage` stores a filename with non-ASCII
+characters through the binding, and `S3Storage` can't read that one back, so those downloads take a generic name.
+Files `S3Storage` or a presigned upload stored are unaffected.
 
 ```ts
 import { ALL_TYPES, createFormRoute, EmailDispatcher, FileUploads, R2Storage, signedLink, submissionNotificationTemplates } from '@nialto-services/astro-form-submissions'
@@ -1156,10 +1180,10 @@ you own both:
 > its key, with no link expiry. Every upload is stored as an attachment so a file still downloads rather than
 > renders if that ever happens, but it is a backstop, not a way to serve files.
 
-**Servicing an erasure request.** `FileStorage` exposes `delete(key)` — implemented by `R2Storage`,
+**Servicing an erasure request.** `FileStorage` exposes `delete(key)` — implemented by both adapters,
 and the same call the enricher's rollback uses — so removing a specific stored file on demand (e.g. a
 data-subject deletion request) is a supported operation, not only a console action. It takes the bare
-logical key the file was stored under (`R2Storage` applies the `prefix`), which each `FileLink` carries as
+logical key the file was stored under (the storage applies the `prefix`), which each `FileLink` carries as
 `key`. A dispatcher that records the submission (to a database, say) can store the keys from
 `context.resources.files` alongside it, so a later request can be honoured with `storage.delete(key)`.
 
@@ -1232,7 +1256,7 @@ Anything that falls outside what can be read is refused rather than guessed at. 
 - **Plain text** is checked at its first and last 4 KiB, or in whole when it is 8 KiB or less. It must be UTF-8,
   with or without a byte-order mark, and hold no control characters except tab, line feed, form feed and carriage
   return; UTF-16 text is refused.
-- **Direct uploads** need a storage that can read ranges of an object, which `R2Storage` does. A storage that
+- **Direct uploads** need a storage that can read ranges of an object, which `R2Storage` and `S3Storage` do. A storage that
   cannot leaves Word, OpenDocument and plain text unmatched, so those files are refused.
 
 The default `accept` is `ALL_TYPES`, which includes video and text. To accept only images and PDF, name that list
@@ -1366,9 +1390,11 @@ The client script runs all three steps for you (see [Direct uploads in the form]
   edge's request-size limit applies. It needs an R2 API token (Object Read & Write on the bucket) and a
   CORS rule on the bucket.
 - **`WorkerUploadTarget`** points the browser back at the site: `createUploadPutRoute` streams each body
-  into the bucket binding without buffering it. Use it for **local development** — Miniflare's bucket
-  has no S3 endpoint to presign against — and in tests. Each file is its own request, so the edge's
-  request-size limit bounds each file. As on the presigned path, the filename travels in the
+  into the storage without buffering it, through the bucket binding with `R2Storage` or the S3 API with
+  `S3Storage`. On Workers, use it for **local development** — Miniflare's bucket has no S3 endpoint to
+  presign against — and in tests. A site on Node can use it to keep the browser off the bucket's origin (no
+  CORS rule, no `connect-src` entry). Each file is its own request, so on Workers the edge's request-size
+  limit bounds each file. As on the presigned path, the filename travels in the
   `x-amz-meta-filename-uri` header; the grant in the URL carries only a digest of it, so request logs
   never record the name.
 
@@ -1462,7 +1488,7 @@ leaves one out fails every presigned upload at the browser's preflight check.
 
 The browser uploads to `https://<account-id>.r2.cloudflarestorage.com`, so a Content Security Policy
 needs that origin in `connect-src`. The filename travels percent-encoded in `x-amz-meta-filename-uri`
-(S3 metadata must be ASCII); `R2Storage` decodes it for the download's `Content-Disposition`.
+(S3 metadata must be ASCII); `R2Storage` and `S3Storage` decode it for the download's `Content-Disposition`.
 
 **Things to know.**
 
@@ -2164,6 +2190,8 @@ Cloudflare, Wrangler's `.dev.vars` and `wrangler secret`) — and wire them in:
   in flight.
 - Direct uploads to R2 (optional): an R2 API token's `accessKeyId` and `secretAccessKey`
   (`R2PresignedUploadTarget`)
+- Storage outside Workers (optional): an API token with Object Read & Write on the bucket (`S3Storage`); for R2,
+  the same token as `R2PresignedUploadTarget`'s
 
 Validate them where you read them: `requireEnv(env, [...keys])` returns the values typed as present and
 throws a `MissingEnvError` listing every key that is absent or empty (never a value, so it is safe to log).
