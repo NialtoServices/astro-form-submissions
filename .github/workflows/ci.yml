@@ -33,7 +33,23 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: pnpm lint
       - run: pnpm check
+
+      # The S3Storage contract also runs against a real S3 server (tests/storage/s3-server.test.ts), so the in-memory
+      # endpoint's beliefs about S3 are checked on every push. The image is pinned by digest, like the actions above;
+      # a `services:` container can't be given the `server` command, so it starts here. The credential guards only
+      # this throwaway container.
+      - name: Start an S3 server for the S3Storage contract
+        run: |
+          docker run --detach --publish 9000:9000 \
+            --env MINIO_ROOT_USER=contract-user --env MINIO_ROOT_PASSWORD=contract-secret-key \
+            pgsty/silo@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7 server /data # RELEASE.2026-10-26T00-00-00Z
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors --output /dev/null \
+            http://127.0.0.1:9000/minio/health/ready
       - run: pnpm test
+        env:
+          S3_TEST_ENDPOINT: http://127.0.0.1:9000
+          S3_TEST_ACCESS_KEY_ID: contract-user
+          S3_TEST_SECRET_ACCESS_KEY: contract-secret-key
       - run: pnpm test:workers
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit

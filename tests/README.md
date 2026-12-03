@@ -53,6 +53,26 @@ whatever its `Content-Type` says. Those are stated as **fast-check** properties.
 msw-based files start their own `setupServer`. A file that also stubs `global.fetch` restores the
 msw-intercepted `fetch` after each such test, so the two approaches never overlap within a test.
 
+## A real S3 server
+
+`S3Storage` is tested against `support/memory-s3-endpoint.ts`, an in-memory endpoint whose idea of S3 (conditional
+writes, ranges, 416s, signature checks) is only as right as whoever wrote it. So the behaviour it promises lives in
+`storage/s3-contract.ts`, observed through its own methods alone. That contract runs against the in-memory endpoint in
+`storage/s3.test.ts`, and against a real S3 server in `storage/s3-server.test.ts`. CI starts Silo (Pigsty's community
+fork of MinIO) for the second; locally it is skipped unless `S3_TEST_ENDPOINT` is set:
+
+```bash
+docker run --rm -d --name s3-contract -p 9000:9000 \
+  -e MINIO_ROOT_USER=contract-user -e MINIO_ROOT_PASSWORD=contract-secret-key \
+  pgsty/silo:RELEASE.2026-10-26T00-00-00Z server /data
+S3_TEST_ENDPOINT=http://127.0.0.1:9000 S3_TEST_ACCESS_KEY_ID=contract-user \
+  S3_TEST_SECRET_ACCESS_KEY=contract-secret-key pnpm vitest run tests/storage/s3-server.test.ts
+docker stop s3-contract
+```
+
+A test that passes in memory but fails against the server means the in-memory endpoint believes something S3 doesn't:
+correct the endpoint, never the contract.
+
 ## Browsers
 
 `tests/browser/*.browser.ts` run in Chromium, Firefox and WebKit through Playwright. They cover what DOM emulation
