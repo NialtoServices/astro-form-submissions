@@ -91,9 +91,15 @@ with plain scoped CSS). Mark it with the `data-astro-form-*` hooks and enhance i
 <form data-astro-form action='/api/contact' method='POST'>
   <input type='text' name='website' tabindex='-1' autocomplete='off' hidden />
 
-  <label>Name <input name='name' required /></label>
-  <label>Email <input name='email' type='email' required /></label>
-  <label>Message <textarea name='message' required></textarea></label>
+  <label>
+    Name <input name='name' required />
+  </label>
+  <label>
+    Email <input name='email' type='email' required />
+  </label>
+  <label>
+    Message <textarea name='message' required></textarea>
+  </label>
   <button type='submit'>Send</button>
 
   <p
@@ -101,8 +107,7 @@ with plain scoped CSS). Mark it with the `data-astro-form-*` hooks and enhance i
     data-astro-form-message-sending='Sending…'
     data-astro-form-message-success="Thanks — we'll be in touch."
     data-astro-form-message-generic-error='Something went wrong.'
-    data-astro-form-message-network-error='Could not reach the server. Please try again.'>
-  </p>
+    data-astro-form-message-network-error='Could not reach the server. Please try again.'></p>
 </form>
 
 <script>
@@ -1544,9 +1549,15 @@ styling handles.
 <form data-astro-form action='/api/contact' method='POST'>
   <input type='text' name='website' tabindex='-1' autocomplete='off' hidden />
 
-  <label>Name <input name='name' required /></label>
-  <label>Email <input name='email' type='email' required /></label>
-  <label>Message <textarea name='message' required></textarea></label>
+  <label>
+    Name <input name='name' required />
+  </label>
+  <label>
+    Email <input name='email' type='email' required />
+  </label>
+  <label>
+    Message <textarea name='message' required></textarea>
+  </label>
   <button type='submit'>Send</button>
 
   <p
@@ -1554,8 +1565,7 @@ styling handles.
     data-astro-form-message-sending='Sending…'
     data-astro-form-message-success="Thanks — we'll be in touch."
     data-astro-form-message-generic-error='Something went wrong.'
-    data-astro-form-message-network-error='Could not reach the server. Please try again.'>
-  </p>
+    data-astro-form-message-network-error='Could not reach the server. Please try again.'></p>
 </form>
 
 <script>
@@ -1643,7 +1653,6 @@ import { applicationUploads } from '../lib/uploads'
   <label for='application-cv'>CV and cover letter</label>
   <input id='application-cv' type='file' name='cv' {...uploadInputAttributes(applicationUploads)} />
   <p>{describeUploadRules(applicationUploads)}</p>
-
   <ul data-astro-form-file-list-for='cv' aria-label='Chosen files'>
     <template>
       <li>
@@ -1966,8 +1975,10 @@ on a wrapper, so the container itself stays free of it:
 
 ```astro
 <div class='turnstile-slot'>
-  <div class='cf-turnstile' data-sitekey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY} data-appearance='interaction-only'>
-  </div>
+  <div
+    class='cf-turnstile'
+    data-sitekey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY}
+    data-appearance='interaction-only'></div>
 </div>
 
 <style>
@@ -1998,7 +2009,9 @@ take focus):
 ```astro
 <form data-astro-form action='/api/contact' method='POST'>
   <input type='text' name='website' tabindex='-1' autocomplete='off' hidden />
-  <label>Name <input name='name' required /></label>
+  <label>
+    Name <input name='name' required />
+  </label>
   <button type='submit'>Send</button>
   <p data-astro-form-status data-astro-form-message-generic-error='Something went wrong.'></p>
 </form>
@@ -2072,7 +2085,9 @@ focuses the first one:
 `aria-describedby`, and unhides it:
 
 ```astro
-<label>Email <input id='contact-email' name='email' type='email' /></label>
+<label>
+  Email <input id='contact-email' name='email' type='email' />
+</label>
 <p data-astro-form-field-error-for='email' id='contact-email-error' hidden></p>
 ```
 
@@ -2112,7 +2127,9 @@ shows:
 
 <fieldset data-section='quote'>
   <legend>Your quote</legend>
-  <label>Budget <input name='budget' /></label>
+  <label>
+    Budget <input name='budget' />
+  </label>
   <p data-astro-form-field-error-for='budget' id='quote-budget-error' hidden></p>
 </fieldset>
 
@@ -2426,8 +2443,7 @@ import { applicationUploads } from '../lib/uploads'
     data-astro-form-message-sending='Sending your application…'
     data-astro-form-message-success='Thanks, your application has been sent.'
     data-astro-form-message-generic-error='Something went wrong. Please try again.'
-    data-astro-form-message-network-error="We couldn't reach the server. Please check your connection and try again.">
-  </p>
+    data-astro-form-message-network-error="We couldn't reach the server. Please check your connection and try again."></p>
 </form>
 
 <script>
@@ -2650,7 +2666,9 @@ const mediaHint = describeUploadRules(
     />
     <p id='quote-media-hint'>{mediaHint}</p>
 
-    <div class='drop-zone' data-astro-form-file-drop-for='media'>Or drop them here</div>
+    <div class='drop-zone' data-astro-form-file-drop-for='media'>
+      Or drop them here
+    </div>
 
     <ul data-astro-form-file-list-for='media' aria-label='Chosen photos and videos'>
       <template>
@@ -2684,8 +2702,7 @@ const mediaHint = describeUploadRules(
     data-astro-form-message-uploading='Uploading file {current} of {total} ({percent}%)…'
     data-astro-form-message-success="Thanks, we've got your request and will be in touch soon."
     data-astro-form-message-generic-error='Something went wrong. Please try again.'
-    data-astro-form-message-network-error="We couldn't reach the server. Please check your connection and try again.">
-  </p>
+    data-astro-form-message-network-error="We couldn't reach the server. Please check your connection and try again."></p>
 </form>
 
 <script>
