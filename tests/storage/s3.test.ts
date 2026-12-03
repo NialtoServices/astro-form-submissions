@@ -129,6 +129,14 @@ describe('S3Storage', () => {
     await expect(files.peek('empty', 0)).rejects.toThrow('could not tell the size of "empty"')
   })
 
+  it('reads a successful response without a body as an empty object', async () => {
+    server.use(http.get(`${ENDPOINT}/*`, () => new HttpResponse(null, { status: 200 })))
+
+    const object = await storage().get('abc')
+
+    expect(await new Response(object?.body).arrayBuffer()).toEqual(new ArrayBuffer(0))
+  }, 1000)
+
   it('throws on a server error rather than reporting the object absent', async () => {
     server.use(http.get(`${ENDPOINT}/*`, () => new HttpResponse(null, { status: 500 })))
 

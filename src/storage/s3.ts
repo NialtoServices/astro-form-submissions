@@ -152,7 +152,7 @@ export class S3Storage implements FileStorage {
 
     const filename = response.headers.get('x-amz-meta-filename')
     return {
-      body: response.body ?? new Response().body ?? new ReadableStream(),
+      body: response.body ?? new ReadableStream({ start: (controller) => controller.close() }),
       contentType: response.headers.get('content-type') ?? undefined,
       filename:
         (filename === null ? undefined : decodeEncodedWords(filename)) ??

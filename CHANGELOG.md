@@ -9,6 +9,10 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+### Fixed
+
+- `S3Storage.get` gives an empty body for an object a store returns without one, where reading it never finished.
+
 ## [0.8.0] - 2026-12-03
 
 A site behind its own reverse proxy can resolve each visitor's address with a ready-made resolver, so the rate limit
