@@ -1,3 +1,5 @@
 export { ObjectExistsError } from '#storage/object-exists-error.js'
 export { R2Storage, type R2BucketLike, type R2StorageOptions } from '#storage/r2.js'
+export { S3Storage, type S3StorageOptions } from '#storage/s3.js'
+export { S3StorageError } from '#storage/s3-storage-error.js'
 export type { FileStorage, PeekedObject, PutOptions, StoredObject, StreamPutOptions } from '#storage/storage.js'

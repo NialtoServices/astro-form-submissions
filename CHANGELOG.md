@@ -9,6 +9,18 @@ every Upgrading section from the oldest version skipped to the newest.
 
 ## [Unreleased]
 
+### Added
+
+- `S3Storage`, a `FileStorage` that reaches a bucket over the S3 API with a credential rather than a binding, for a
+  site that runs outside Cloudflare Workers (on Node, say). It takes `endpoint`, `region`, `bucket`, `accessKeyId`,
+  `secretAccessKey` and `prefix`; for R2, the endpoint is `https://<account-id>.r2.cloudflarestorage.com` and the
+  region `auto`. It reads and writes objects exactly as `R2Storage` does, so the two can share a bucket, a prefix and
+  its lifecycle rule, and a site can switch between them with uploads in flight. It implements everything direct
+  uploads need (`peek`, `readRange` and `claim`). Exported with `S3StorageOptions`.
+- `S3StorageError`, thrown when the S3 API answers `S3Storage` with an unexpected status. It names the storage
+  method, the key, the HTTP status and S3's error code, such as `SignatureDoesNotMatch` or `NoSuchBucket`, and never
+  the credential.
+
 ## [0.6.0] - 2026-11-06
 
 A Discord notification can post under a name and avatar of its own, without changing the webhook.

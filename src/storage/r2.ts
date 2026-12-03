@@ -1,5 +1,6 @@
 import { attachmentDisposition } from '#content-disposition.js'
 import { ObjectExistsError } from '#storage/object-exists-error.js'
+import { CLAIM_MARKER_SUFFIX, decodedFilename } from '#storage/object-layout.js'
 import type { FileStorage, PeekedObject, PutOptions, StoredObject, StreamPutOptions } from '#storage/storage.js'
 
 /**
@@ -43,23 +44,6 @@ export interface R2BucketLike {
   delete(key: string): Promise<void>
 }
 
-/**
- * The filename a presigned upload stored, percent-encoded because S3 metadata headers must be ASCII.
- * Malformed encoding yields `undefined`, so the download falls back to a generic name.
- */
-function decodedFilename(encoded: string | undefined): string | undefined {
-  if (encoded === undefined) return undefined
-
-  try {
-    return decodeURIComponent(encoded)
-  } catch {
-    return undefined
-  }
-}
-
-/** The suffix of the empty object that records a claim on the object beside it (see {@link R2Storage.claim}). */
-const CLAIM_MARKER_SUFFIX = '.claimed'
-
 /** Options for constructing an {@link R2Storage}. */
 export interface R2StorageOptions {
   /** The R2 bucket binding (e.g. `env.UPLOADS_BUCKET`). */
@@ -78,8 +62,8 @@ export interface R2StorageOptions {
  * the key prefix so callers work with bare logical keys, and stores files with an `attachment`
  * disposition so a download can never render inline.
  *
- * Reaching R2 from a non-Workers process uses the S3-compatible endpoint, which belongs in a separate
- * `S3Storage` adapter rather than a second construction path here.
+ * Outside a Worker, reach the same bucket through its S3-compatible endpoint with {@link S3Storage}, which reads
+ * and writes objects exactly as this adapter does.
  */
 export class R2Storage implements FileStorage {
   // MARK: - Object Lifecycle

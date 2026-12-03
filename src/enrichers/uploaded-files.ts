@@ -112,11 +112,11 @@ export class UploadedFiles<
     assertFileLimitOptions('UploadedFiles', options)
 
     if (typeof options.storage.peek !== 'function') {
-      throw new Error('UploadedFiles needs a storage that implements `peek` (R2Storage does).')
+      throw new Error('UploadedFiles needs a storage that implements `peek` (R2Storage and S3Storage do).')
     }
 
     if (typeof options.storage.claim !== 'function') {
-      throw new Error('UploadedFiles needs a storage that implements `claim` (R2Storage does).')
+      throw new Error('UploadedFiles needs a storage that implements `claim` (R2Storage and S3Storage do).')
     }
 
     this.peek = options.storage.peek.bind(options.storage)

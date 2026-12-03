@@ -43,11 +43,14 @@ export {
 export {
   ObjectExistsError,
   R2Storage,
+  S3Storage,
+  S3StorageError,
   type FileStorage,
   type PeekedObject,
   type PutOptions,
   type R2BucketLike,
   type R2StorageOptions,
+  type S3StorageOptions,
   type StoredObject,
   type StreamPutOptions
 } from '#storage/index.js'
