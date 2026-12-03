@@ -1,0 +1,7 @@
+# Dependencies allowed to run install/build scripts (pnpm blocks them by default).
+allowBuilds:
+  esbuild: true
+  # Its script only copies the service worker into directories package.json names under `msw.workerDirectory`, and
+  # the tests use msw on Node alone.
+  msw: false
+  workerd: true
